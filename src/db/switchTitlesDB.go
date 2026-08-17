@@ -34,7 +34,7 @@ type SwitchTitlesDB struct {
 	TitlesMap map[string]*SwitchTitle
 }
 
-func CreateSwitchTitleDB(titlesFile, versionsFile io.Reader) (*SwitchTitlesDB, error) {
+func CreateSwitchTitleDB(titlesFile io.Reader, versionsData map[string]map[int]string) (*SwitchTitlesDB, error) {
 	//parse the titles objects
 	var titles = map[string]TitleAttributes{}
 	err := decodeToJsonObject(titlesFile, &titles)
@@ -42,12 +42,15 @@ func CreateSwitchTitleDB(titlesFile, versionsFile io.Reader) (*SwitchTitlesDB, e
 		return nil, err
 	}
 
-	//parse the titles objects
-	//titleID -> versionId-> release date
-	var versions = map[string]map[int]string{}
-	err = decodeToJsonObject(versionsFile, &versions)
-	if err != nil {
-		return nil, err
+	// Extract derived versions from titles.json update and DLC entries
+	derivedUpdates, dlcVersions := ExtractDerivedVersions(titles)
+
+	// Merge external versions data with derived versions
+	var mergedVersions map[string]map[int]string
+	if versionsData != nil && len(versionsData) > 0 {
+		mergedVersions = MergeVersions(versionsData, derivedUpdates)
+	} else {
+		mergedVersions = MergeVersions(nil, derivedUpdates)
 	}
 
 	result := SwitchTitlesDB{TitlesMap: map[string]*SwitchTitle{}}
@@ -82,8 +85,8 @@ func CreateSwitchTitleDB(titlesFile, versionsFile io.Reader) (*SwitchTitlesDB, e
 
 		//process Updates
 		if strings.HasSuffix(id, "800") {
-			updates := versions[id[0:len(id)-3]+"000"]
-			switchTitle.Updates = updates
+			prefix := id[0 : len(id)-3]
+			switchTitle.Updates = mergedVersions[prefix+"000"]
 			continue
 		}
 
@@ -94,6 +97,12 @@ func CreateSwitchTitleDB(titlesFile, versionsFile io.Reader) (*SwitchTitlesDB, e
 		}
 
 		//not an update, and not main TitleAttributes, so treat it as a DLC
+		// Apply DLC version from derived versions if available
+		if dlcVer, ok := dlcVersions[id]; ok {
+			if currentVer, _ := attr.Version.Int64(); int(currentVer) < dlcVer {
+				attr.Version = json.Number(strconv.Itoa(dlcVer))
+			}
+		}
 		switchTitle.Dlc[id] = attr
 
 	}

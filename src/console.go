@@ -50,8 +50,14 @@ func (c *Console) Start() {
 	}
 
 	//1. load the titles JSON object
+	mode := settingsObj.VersionSource
+	downloadSteps := 2
+	if mode == settings.VERSION_SOURCE_TITLES_ONLY {
+		downloadSteps = 1
+	}
+
 	fmt.Println("Downloading latest switch titles json file")
-	progressBar = progressbar.New(2)
+	progressBar = progressbar.New(downloadSteps)
 
 	filename := filepath.Join(c.baseFolder, settings.TITLE_JSON_FILENAME)
 	titleFile, titlesEtag, err := db.LoadAndUpdateFile(settingsObj.TitlesJsonUrl, filename, settingsObj.TitlesEtag)
@@ -61,15 +67,59 @@ func (c *Console) Start() {
 	}
 	settingsObj.TitlesEtag = titlesEtag
 	progressBar.Add(1)
-	//2. load the versions JSON object
-	filename = filepath.Join(c.baseFolder, settings.VERSIONS_JSON_FILENAME)
-	versionsFile, versionsEtag, err := db.LoadAndUpdateFile(settingsObj.VersionsJsonUrl, filename, settingsObj.VersionsEtag)
-	if err != nil {
-		fmt.Printf("version json file doesn't exist\n")
-		return
+
+	//2. conditionally download and merge version sources
+	var mergedVersions map[string]map[int]string
+	if mode != settings.VERSION_SOURCE_TITLES_ONLY {
+		var sources []map[string]map[int]string
+		successCount := 0
+
+		for i, url := range settingsObj.VersionUrls {
+			if url == "" {
+				continue
+			}
+			cacheFile := filepath.Join(c.baseFolder, fmt.Sprintf("versions_source_%d", i))
+			etag := settingsObj.VersionEtags[url]
+
+			file, newEtag, err := db.LoadAndUpdateFile(url, cacheFile, etag)
+			if err != nil {
+				if mode == settings.VERSION_SOURCE_VERSIONS_ONLY {
+					fmt.Printf("version source unavailable (required in versions-only mode): %s\n", url)
+					return
+				}
+				fmt.Printf("\nWarning: version source unavailable [%s], skipping\n", url)
+				zap.S().Warnf("version source unavailable [%s]: %v", url, err)
+				continue
+			}
+
+			parsed, err := db.ParseVersionsFile(file)
+			if err != nil {
+				fmt.Printf("\nWarning: failed to parse version source [%s], skipping\n", url)
+				zap.S().Warnf("failed to parse version source [%s]: %v", url, err)
+				continue
+			}
+
+			sources = append(sources, parsed)
+			settingsObj.VersionEtags[url] = newEtag
+			successCount++
+		}
+
+		if successCount == 0 && mode == settings.VERSION_SOURCE_VERSIONS_ONLY {
+			fmt.Printf("no version sources could be loaded (required in versions-only mode)\n")
+			return
+		}
+
+		if len(sources) > 0 {
+			mergedVersions = db.MergeMultipleVersionSources(sources)
+		}
+
+		if successCount == 0 {
+			fmt.Printf("\nWarning: no version sources loaded, using derived versions from titles.json\n")
+		}
+
+		progressBar.Add(1)
 	}
-	settingsObj.VersionsEtag = versionsEtag
-	progressBar.Add(1)
+
 	progressBar.Finish()
 	newUpdate, err := settings.CheckForUpdates()
 
@@ -81,7 +131,7 @@ func (c *Console) Start() {
 	settings.SaveSettings(settingsObj, c.baseFolder)
 
 	//4. create switch title db
-	titlesDB, err := db.CreateSwitchTitleDB(titleFile, versionsFile)
+	titlesDB, err := db.CreateSwitchTitleDB(titleFile, mergedVersions)
 	if err != nil {
 		fmt.Printf("failed to create switch title DB: %v\n", err)
 		return

@@ -34,14 +34,30 @@ func LoadAndUpdateFile(url string, filePath string, etag string) (*os.File, stri
 	//if so, save the file
 	data, newEtag, err := downloadBytesFromUrl(url, etag)
 	if err == nil {
-		//validate json structure
-		var test map[string]interface{}
-		err = decodeToJsonObject(bytes.NewReader(data), &test)
-		if err == nil {
+		// Validate content structure (supports JSON and pipe-delimited formats)
+		isValid := false
+		if len(data) > 0 {
+			trimmed := bytes.TrimLeft(data, " \t\n\r")
+			if len(trimmed) > 0 && trimmed[0] == '{' {
+				// JSON format - validate structure
+				var test map[string]interface{}
+				err = decodeToJsonObject(bytes.NewReader(data), &test)
+				isValid = (err == nil)
+			} else if len(trimmed) > 0 && trimmed[0] == '[' {
+				// JSON array format - validate structure
+				var test []interface{}
+				err = decodeToJsonObject(bytes.NewReader(data), &test)
+				isValid = (err == nil)
+			} else {
+				// Pipe-delimited format - validate has header
+				isValid = bytes.HasPrefix(trimmed, []byte("id|")) || bytes.HasPrefix(trimmed, []byte("Id|")) || bytes.HasPrefix(trimmed, []byte("ID|"))
+			}
+		}
+		if isValid {
 			file, err = saveFile(data, filePath)
 			etag = newEtag
 		} else {
-			zap.S().Infof("ignoring new update [%v], reason - [malformed json file]", url)
+			zap.S().Infof("ignoring new update [%v], reason - [unrecognized file format]", url)
 		}
 	} else {
 		zap.S().Infof("file [%v] was not downloaded, reason - [%v]", url, err)

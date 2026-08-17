@@ -523,8 +523,16 @@ func (g *GUI) loadSettings() string {
 
 func (g *GUI) buildSwitchDb() (*db.SwitchTitlesDB, error) {
 	settingsObj := settings.ReadSettings(g.baseFolder)
-	//1. load the titles JSON object
-	g.UpdateProgress(1, 4, "Downloading titles.json")
+	mode := settingsObj.VersionSource
+
+	// Compute total progress steps based on version source mode
+	totalSteps := 4 // default: titles + versions + process + finish
+	if mode == settings.VERSION_SOURCE_TITLES_ONLY {
+		totalSteps = 3 // titles + process + finish
+	}
+
+	// Step 1: Always download titles.json (fatal on failure)
+	g.UpdateProgress(1, totalSteps, "Downloading titles.json")
 	filename := filepath.Join(g.baseFolder, settings.TITLE_JSON_FILENAME)
 	titleFile, titlesEtag, err := db.LoadAndUpdateFile(settingsObj.TitlesJsonUrl, filename, settingsObj.TitlesEtag)
 	if err != nil {
@@ -532,19 +540,58 @@ func (g *GUI) buildSwitchDb() (*db.SwitchTitlesDB, error) {
 	}
 	settingsObj.TitlesEtag = titlesEtag
 
-	g.UpdateProgress(2, 4, "Downloading versions.json")
-	filename = filepath.Join(g.baseFolder, settings.VERSIONS_JSON_FILENAME)
-	versionsFile, versionsEtag, err := db.LoadAndUpdateFile(settingsObj.VersionsJsonUrl, filename, settingsObj.VersionsEtag)
-	if err != nil {
-		return nil, errors.New("failed to download switch updates [reason:" + err.Error() + "]")
+	// Step 2 (conditional): Download and merge version sources based on mode
+	var mergedVersions map[string]map[int]string
+	if mode != settings.VERSION_SOURCE_TITLES_ONLY {
+		g.UpdateProgress(2, totalSteps, "Downloading version sources")
+		var sources []map[string]map[int]string
+		successCount := 0
+
+		for i, url := range settingsObj.VersionUrls {
+			if url == "" {
+				continue
+			}
+			cacheFile := filepath.Join(g.baseFolder, fmt.Sprintf("versions_source_%d", i))
+			etag := settingsObj.VersionEtags[url]
+
+			file, newEtag, err := db.LoadAndUpdateFile(url, cacheFile, etag)
+			if err != nil {
+				if mode == settings.VERSION_SOURCE_VERSIONS_ONLY {
+					return nil, errors.New("failed to download version source [" + url + "] reason:" + err.Error())
+				}
+				zap.S().Warnf("version source unavailable [%s]: %v", url, err)
+				continue
+			}
+
+			parsed, err := db.ParseVersionsFile(file)
+			if err != nil {
+				zap.S().Warnf("failed to parse version source [%s]: %v", url, err)
+				continue
+			}
+
+			sources = append(sources, parsed)
+			settingsObj.VersionEtags[url] = newEtag
+			successCount++
+		}
+
+		if successCount == 0 && mode == settings.VERSION_SOURCE_VERSIONS_ONLY {
+			return nil, errors.New("no version sources could be loaded")
+		}
+
+		if len(sources) > 0 {
+			mergedVersions = db.MergeMultipleVersionSources(sources)
+		}
+
+		if successCount == 0 {
+			g.UpdateProgress(2, totalSteps, "Version sources skipped, using titles.json versions")
+		}
 	}
-	settingsObj.VersionsEtag = versionsEtag
 
 	settings.SaveSettings(settingsObj, g.baseFolder)
 
-	g.UpdateProgress(3, 4, "Processing switch titles and updates")
-	switchTitleDB, err := db.CreateSwitchTitleDB(titleFile, versionsFile)
-	g.UpdateProgress(4, 4, "Finishing up...")
+	g.UpdateProgress(totalSteps-1, totalSteps, "Processing switch titles and updates")
+	switchTitleDB, err := db.CreateSwitchTitleDB(titleFile, mergedVersions)
+	g.UpdateProgress(totalSteps, totalSteps, "Finishing up...")
 	return switchTitleDB, err
 }
 

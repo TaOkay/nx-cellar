@@ -31,7 +31,7 @@ $(function () {
         const data = cell.getRow().getData();
         const imgSrc = data.icon || (data.Attributes && data.Attributes.bannerUrl) || null;
         const title = data.name || (data.Attributes && data.Attributes.name) || 'Unknown Title';
-        
+
         if (imgSrc) {
             return `<div style="display:flex; align-items:center; gap: 12px; padding: 4px 0;">
                       <img src="${imgSrc}" style="width: 52px; height: 52px; border-radius: 6px; object-fit: cover; box-shadow: 0 2px 6px rgba(0,0,0,0.15);">
@@ -50,10 +50,10 @@ $(function () {
         // Try to split the path by standard slashes to separate filename from directory
         const normalizedPath = fullPath.replace(/\\/g, '/');
         const parts = normalizedPath.split('/');
-        
+
         const fileName = parts.pop();
         const dirName = parts.join('/') || "/";
-        
+
         return `<div style="display:flex; flex-direction:column; justify-content:center; padding: 4px 0; cursor: pointer;">
                   <div style="font-weight: 500; font-size: 13px; color: var(--fluent-text, inherit); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;" title="${fileName}">${fileName}</div>
                   <div style="font-weight: 400; font-size: 11px; color: #888; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;" title="${dirName}">${dirName}</div>
@@ -447,7 +447,7 @@ $(function () {
 
     // This will wait for the astilectron namespace to be ready
     document.addEventListener('astilectron-ready', function () {
-        
+
         // Restore Maximized State from backend settings
         astilectron.sendMessage({name: "checkMaximized", payload: ""}, function(message) {
             if (message === "true") {
@@ -464,13 +464,13 @@ $(function () {
         function showGameDetail(titleIdPrefix) {
             sendMessage("getGameDetail", titleIdPrefix, function(response) {
                 const detail = JSON.parse(response);
-                
+
                 const overlay = document.createElement('div');
                 overlay.className = 'game-detail-overlay';
-                
+
                 const imgSrc = detail.icon_url || detail.banner_url || '';
                 const imgHtml = imgSrc ? '<img class="game-detail-image" src="' + imgSrc + '">' : '';
-                
+
                 let dlcHtml = '';
                 if (detail.dlc_list && detail.dlc_list.length > 0) {
                     dlcHtml = '<div class="game-detail-section"><h4>DLC (' + detail.dlc_list.length + ')</h4>';
@@ -481,12 +481,12 @@ $(function () {
                     });
                     dlcHtml += '</div>';
                 }
-                
+
                 const descHtml = detail.description ? '<div class="game-detail-section"><h4>Description</h4><p class="game-detail-description">' + detail.description + '</p></div>' : '';
-                
+
                 const localVer = detail.local_version || 'None';
                 const latestVer = detail.latest_version || 'None';
-                
+
                 overlay.innerHTML = `
                     <div class="game-detail-modal">
                         <button class="game-detail-close">&times;</button>
@@ -514,9 +514,9 @@ $(function () {
                         ${dlcHtml}
                     </div>
                 `;
-                
+
                 document.body.appendChild(overlay);
-                
+
                 // Close handlers
                 overlay.querySelector('.game-detail-close').addEventListener('click', () => overlay.remove());
                 overlay.addEventListener('click', (e) => {
@@ -801,38 +801,38 @@ $(function () {
                                 let bg = "rgba(0,0,0,0.05)";
                                 let color = "#333";
                                 let text = "Unknown";
-                                
+
                                 // Dark mode check for pill background
                                 const isDark = document.body.classList.contains('bootstrap-dark');
-                                
+
                                 switch (type) {
-                                    case 0: 
-                                        text = "Unsupported"; 
+                                    case 0:
+                                        text = "Unsupported";
                                         bg = isDark ? "rgba(255,255,255,0.1)" : "#f3f2f1";
                                         color = isDark ? "#ccc" : "#555";
                                         break;
-                                    case 1: 
-                                        text = "Duplicate"; 
-                                        bg = isDark ? "rgba(0, 120, 212, 0.2)" : "rgba(0, 120, 212, 0.1)"; 
+                                    case 1:
+                                        text = "Duplicate";
+                                        bg = isDark ? "rgba(0, 120, 212, 0.2)" : "rgba(0, 120, 212, 0.1)";
                                         color = isDark ? "#6CB8F6" : "#0078D4"; // Fluent Blue
                                         break;
-                                    case 2: 
-                                        text = "Obsolete"; 
+                                    case 2:
+                                        text = "Obsolete";
                                         bg = isDark ? "rgba(209, 52, 56, 0.2)" : "rgba(232, 17, 35, 0.1)";
                                         color = isDark ? "#FF99A4" : "#E81123"; // Fluent Red
                                         break;
-                                    case 3: 
-                                        text = "Unrecognised"; 
+                                    case 3:
+                                        text = "Unrecognised";
                                         bg = isDark ? "rgba(247, 99, 12, 0.2)" : "rgba(247, 99, 12, 0.1)";
                                         color = isDark ? "#FCE100" : "#9D5D00"; // Fluent Orange
                                         break;
-                                    case 4: 
-                                        text = "Malformed"; 
+                                    case 4:
+                                        text = "Malformed";
                                         bg = isDark ? "rgba(209, 52, 56, 0.2)" : "rgba(232, 17, 35, 0.1)";
                                         color = isDark ? "#FF99A4" : "#E81123"; // Fluent Red
                                         break;
-                                    case 5: 
-                                        text = "Missing Base"; 
+                                    case 5:
+                                        text = "Missing Base";
                                         bg = isDark ? "rgba(209, 52, 56, 0.2)" : "rgba(232, 17, 35, 0.1)";
                                         color = isDark ? "#FF99A4" : "#E81123"; // Fluent Red
                                         break;
@@ -993,40 +993,41 @@ $(function () {
         $("body").on("submit", "#settings-form", function(e) {
             e.preventDefault();
             const formData = new FormData(this);
-            
+
             state.settings.prod_keys = formData.get("prod_keys");
             state.settings.gui_page_size = parseInt(formData.get("gui_page_size"));
             state.settings.scan_recursively = formData.has("scan_recursively");
             state.settings.debug = formData.has("debug");
-            
+
             state.settings.check_for_missing_updates = formData.has("check_for_missing_updates");
             state.settings.check_for_missing_dlc = formData.has("check_for_missing_dlc");
             state.settings.hide_missing_games = formData.has("hide_missing_games");
             state.settings.hide_demo_games = formData.has("hide_demo_games");
             state.settings.ignore_dlc_updates = formData.has("ignore_dlc_updates");
-            
+
             state.settings.titles_json_url = formData.get("titles_json_url");
-            state.settings.versions_json_url = formData.get("versions_json_url");
-            
+            state.settings.version_urls = formData.get("version_urls") ? formData.get("version_urls").split(/\r?\n/).map(s => s.trim()).filter(s => s) : [];
+            state.settings.version_source = formData.get("version_source");
+
             const splitComma = (val) => val ? val.split(',').map(s => s.trim()).filter(s => s) : [];
             const splitNewline = (val) => val ? val.split(/\r?\n/).map(s => s.trim()).filter(s => s) : [];
-            
+
             state.settings.ignore_file_types = splitComma(formData.get("ignore_file_types"));
             state.settings.ignore_update_title_ids = splitNewline(formData.get("ignore_update_title_ids"));
             state.settings.ignore_dlc_title_ids = splitNewline(formData.get("ignore_dlc_title_ids"));
-            
+
             state.settings.archive_folder = formData.get("archive_folder") || "";
-            
+
             const btn = $(this).find("button[type='submit']");
             const originalText = btn.text();
             btn.text("Saving...").prop("disabled", true);
-            
+
             sendMessage("saveSettings", JSON.stringify(state.settings), function() {
                 btn.text("Saved!").css({"background-color": "#107C10", "color": "white", "border-color": "transparent"});
                 setTimeout(() => {
                     btn.text(originalText).css({"background-color": "", "color": "", "border-color": ""}).prop("disabled", false);
                 }, 2000);
-                
+
                 if(state.settings.hide_missing_games){
                     document.getElementById("tab_btns").classList.add("hide_missing_games");
                 } else {
@@ -1049,7 +1050,7 @@ $(function () {
         $("body").on("submit", "#organize-form", function(e) {
             e.preventDefault();
             const formData = new FormData(this);
-            
+
             state.settings.organize_options.create_folder_per_game = formData.has("create_folder_per_game");
             state.settings.organize_options.rename_files = formData.has("rename_files");
             state.settings.organize_options.delete_empty_folders = formData.has("delete_empty_folders");
@@ -1057,12 +1058,12 @@ $(function () {
             state.settings.organize_options.process_when_missing_base_game = formData.has("process_when_missing_base_game");
             state.settings.organize_options.switch_safe_file_names = formData.has("switch_safe_file_names");
             state.settings.organize_options.prioritize_compressed = formData.has("prioritize_compressed");
-            
+
             state.settings.organize_options.folder_name_template = formData.get("folder_name_template");
             state.settings.organize_options.file_name_template = formData.get("file_name_template");
             state.settings.organize_options.updates_folder = formData.get("updates_folder");
             state.settings.organize_options.dlc_folder = formData.get("dlc_folder");
-            
+
             sendMessage("saveSettings", JSON.stringify(state.settings), function() {
                 if (state.settings.organize_options.create_folder_per_game === false &&
                     state.settings.organize_options.rename_files === false){
@@ -1154,21 +1155,21 @@ $(function () {
             sendMessage("getDuplicates", "", function(response) {
                 const result = JSON.parse(response);
                 const container = document.getElementById("duplicates-view");
-                
+
                 if (!result.groups || result.groups.length === 0) {
                     container.innerHTML = '<div class="alert alert-success" role="alert"><div class="alert-icon">✅</div><div class="alert-content">No duplicate files found!</div></div>';
                     container.style.display = "block";
                     return;
                 }
-                
+
                 const formatSize = (bytes) => {
                     if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(2) + ' GB';
                     if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MB';
                     return (bytes / 1024).toFixed(0) + ' KB';
                 };
-                
+
                 let html = '<div class="alert alert-warning" role="alert"><div class="alert-icon">⚠️</div><div class="alert-content"><strong>' + result.total_groups + '</strong> duplicate groups found. Potential space savings: <strong>' + formatSize(result.total_reclaimable) + '</strong></div><div class="alert-actions"><button type="button" class="btn btn-success resolve-duplicates-btn">Archive Non-Selected</button></div></div>';
-                
+
                 html += '<div style="margin-top:16px;">';
                 result.groups.forEach((group, idx) => {
                     html += '<div style="background:rgba(0,0,0,0.02); border-radius:8px; padding:16px; margin-bottom:12px;">';
@@ -1188,7 +1189,7 @@ $(function () {
                     html += '</div>';
                 });
                 html += '</div>';
-                
+
                 container.innerHTML = html;
                 container.style.display = "block";
             });
@@ -1200,20 +1201,20 @@ $(function () {
             const container = document.getElementById("duplicates-view");
             const radios = container.querySelectorAll('input[type="radio"]:checked');
             const selections = [];
-            
+
             radios.forEach(radio => {
                 const groupName = radio.name.replace('dup_', '');
                 selections.push({titleId: groupName, keepPath: radio.value});
             });
-            
+
             if (selections.length === 0) {
                 alert("No files selected to keep. Please select one file per group.");
                 return;
             }
-            
+
             const confirmMsg = "This will move " + selections.length + " groups of duplicate files to the archive folder. Continue?";
             if (!confirm(confirmMsg)) return;
-            
+
             sendMessage("resolveDuplicates", JSON.stringify(selections), function(response) {
                 const result = JSON.parse(response);
                 alert("Duplicate resolution complete. Check the archive folder.");
@@ -1230,9 +1231,9 @@ $(function () {
         $("body").on("click", "#toggle-dark-mode", e => {
             e.preventDefault();
             state.settings.dark_mode = !state.settings.dark_mode;
-            
+
             setDarkMode(state.settings.dark_mode);
-            
+
             // Save the toggle preference without scanning
             sendMessage("saveSettings", JSON.stringify(state.settings), function(){});
         });

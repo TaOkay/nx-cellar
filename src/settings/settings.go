@@ -23,8 +23,14 @@ const (
    VERSIONS_JSON_FILENAME    = "versions.json"
    SLM_VERSION               = "1.12.1"
    DEFAULT_TITLES_JSON_URL   = "https://tinfoil.io/repo/db/titles.json"
-   DEFAULT_VERSIONS_JSON_URL = "https://raw.githubusercontent.com/blawar/titledb/master/versions.json"
+   DEFAULT_VERSIONS_JSON_URL = "https://raw.githubusercontent.com/16BitWonder/nx-versions/master/versions.txt"
    SLM_VERSION_URL           = "https://raw.githubusercontent.com/TaOkay/nx-cellar/master/version.json"
+)
+
+const (
+   VERSION_SOURCE_HYBRID        = "hybrid"
+   VERSION_SOURCE_TITLES_ONLY   = "titles-only"
+   VERSION_SOURCE_VERSIONS_ONLY = "versions-only"
 )
 
 const (
@@ -52,31 +58,34 @@ type OrganizeOptions struct {
 }
 
 type AppSettings struct {
-   VersionsJsonUrl        string          `json:"versions_json_url"`
-   VersionsEtag           string          `json:"versions_etag"`
-   TitlesJsonUrl          string          `json:"titles_json_url"`
-   TitlesEtag             string          `json:"titles_etag"`
-   Prodkeys               string          `json:"prod_keys"`
-   Folder                 string          `json:"folder"`
-   ScanFolders            []string        `json:"scan_folders"`
-   GUI                    bool            `json:"gui"`
-   Debug                  bool            `json:"debug"`
-   CheckForMissingUpdates bool            `json:"check_for_missing_updates"`
-   CheckForMissingDLC     bool            `json:"check_for_missing_dlc"`
-   HideMissingGames       bool            `json:"hide_missing_games"`
-   HideDemoGames          bool            `json:"hide_demo_games"`
-   OrganizeOptions        OrganizeOptions `json:"organize_options"`
-   ScanRecursively        bool            `json:"scan_recursively"`
-   GuiPagingSize          int             `json:"gui_page_size"`
-   DarkMode               bool            `json:"dark_mode"`
-   WindowWidth            int             `json:"window_width,omitempty"`
-   WindowHeight           int             `json:"window_height,omitempty"`
-   WindowMaximized        bool            `json:"window_maximized,omitempty"`
-   IgnoreDLCUpdates       bool            `json:"ignore_dlc_updates"`
-   IgnoreDLCTitleIds      []string        `json:"ignore_dlc_title_ids"`
-   IgnoreUpdateTitleIds   []string        `json:"ignore_update_title_ids"`
-   IgnoreFileTypes        []string        `json:"ignore_file_types"`
-   ArchiveFolder          string          `json:"archive_folder"`
+   VersionsJsonUrl        string            `json:"versions_json_url"`
+   VersionsEtag           string            `json:"versions_etag"`
+   VersionUrls            []string          `json:"version_urls"`
+   VersionEtags           map[string]string `json:"version_etags"`
+   TitlesJsonUrl          string            `json:"titles_json_url"`
+   TitlesEtag             string            `json:"titles_etag"`
+   Prodkeys               string            `json:"prod_keys"`
+   Folder                 string            `json:"folder"`
+   ScanFolders            []string          `json:"scan_folders"`
+   GUI                    bool              `json:"gui"`
+   Debug                  bool              `json:"debug"`
+   CheckForMissingUpdates bool              `json:"check_for_missing_updates"`
+   CheckForMissingDLC     bool              `json:"check_for_missing_dlc"`
+   HideMissingGames       bool              `json:"hide_missing_games"`
+   HideDemoGames          bool              `json:"hide_demo_games"`
+   OrganizeOptions        OrganizeOptions   `json:"organize_options"`
+   ScanRecursively        bool              `json:"scan_recursively"`
+   GuiPagingSize          int               `json:"gui_page_size"`
+   DarkMode               bool              `json:"dark_mode"`
+   WindowWidth            int               `json:"window_width,omitempty"`
+   WindowHeight           int               `json:"window_height,omitempty"`
+   WindowMaximized        bool              `json:"window_maximized,omitempty"`
+   IgnoreDLCUpdates       bool              `json:"ignore_dlc_updates"`
+   IgnoreDLCTitleIds      []string          `json:"ignore_dlc_title_ids"`
+   IgnoreUpdateTitleIds   []string          `json:"ignore_update_title_ids"`
+   IgnoreFileTypes        []string          `json:"ignore_file_types"`
+   ArchiveFolder          string            `json:"archive_folder"`
+   VersionSource          string            `json:"version_source"`
 }
 
 func ReadSettingsAsJSON(baseFolder string) string {
@@ -144,6 +153,41 @@ func verifySettings(baseFolder string, settings *AppSettings) *AppSettings {
       settings.VersionsEtag = "W/\"2ef50d1cb6bd61:0\""
    }
 
+   // check version_source is valid, default to hybrid if empty or unrecognized
+   switch settings.VersionSource {
+   case VERSION_SOURCE_HYBRID, VERSION_SOURCE_TITLES_ONLY, VERSION_SOURCE_VERSIONS_ONLY:
+      // valid, keep as-is
+   default:
+      if settings.VersionSource != "" {
+         zap.S().Warnf("Unrecognized version_source value %q, defaulting to %q", settings.VersionSource, VERSION_SOURCE_HYBRID)
+      }
+      settings.VersionSource = VERSION_SOURCE_HYBRID
+   }
+
+   // Migrate VersionUrls: if empty, populate from legacy VersionsJsonUrl or defaults
+   if len(settings.VersionUrls) == 0 {
+      if settings.VersionsJsonUrl != "" {
+         settings.VersionUrls = []string{settings.VersionsJsonUrl}
+      } else {
+         settings.VersionUrls = []string{
+            "https://raw.githubusercontent.com/16BitWonder/nx-versions/master/versions.txt",
+            "https://raw.githubusercontent.com/blawar/titledb/master/versions.json",
+         }
+      }
+   }
+
+   // Initialize VersionEtags map if nil
+   if settings.VersionEtags == nil {
+      settings.VersionEtags = map[string]string{}
+   }
+
+   // Migrate old single ETag to VersionEtags map
+   if settings.VersionsEtag != "" && settings.VersionsJsonUrl != "" {
+      if _, exists := settings.VersionEtags[settings.VersionsJsonUrl]; !exists {
+         settings.VersionEtags[settings.VersionsJsonUrl] = settings.VersionsEtag
+      }
+   }
+
    return settings
 }
 
@@ -153,6 +197,11 @@ func saveDefaultSettings(baseFolder string) *AppSettings {
       TitlesEtag:             "W/\"a5b02845cf6bd61:0\"",
       VersionsJsonUrl:        DEFAULT_VERSIONS_JSON_URL,
       VersionsEtag:           "W/\"2ef50d1cb6bd61:0\"",
+      VersionUrls: []string{
+         "https://raw.githubusercontent.com/16BitWonder/nx-versions/master/versions.txt",
+         "https://raw.githubusercontent.com/blawar/titledb/master/versions.json",
+      },
+      VersionEtags:           map[string]string{},
       Folder:                 "",
       Prodkeys:               "",
       ScanFolders:            []string{},
@@ -187,6 +236,7 @@ func saveDefaultSettings(baseFolder string) *AppSettings {
          PrioritizeCompressed:       true,
       },
       DarkMode: true,
+      VersionSource: VERSION_SOURCE_HYBRID,
    }
    return SaveSettings(settingsInstance, baseFolder)
 }
@@ -219,6 +269,14 @@ func ValidateSettings(settings *AppSettings) error {
 
    if settings.GuiPagingSize < 1 || settings.GuiPagingSize > 500 {
       return errors.New("gui_page_size must be between 1 and 500")
+   }
+
+   if settings.VersionSource != "" &&
+      settings.VersionSource != VERSION_SOURCE_HYBRID &&
+      settings.VersionSource != VERSION_SOURCE_TITLES_ONLY &&
+      settings.VersionSource != VERSION_SOURCE_VERSIONS_ONLY {
+      return fmt.Errorf("version_source must be one of %q, %q, or %q",
+         VERSION_SOURCE_HYBRID, VERSION_SOURCE_TITLES_ONLY, VERSION_SOURCE_VERSIONS_ONLY)
    }
 
    return nil
