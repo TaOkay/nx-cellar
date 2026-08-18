@@ -21,7 +21,7 @@ const (
    SETTINGS_FILENAME         = "settings.json"
    TITLE_JSON_FILENAME       = "titles.json"
    VERSIONS_JSON_FILENAME    = "versions.json"
-   SLM_VERSION               = "1.12.1"
+   SLM_VERSION               = "1.13.0"
    DEFAULT_TITLES_JSON_URL   = "https://tinfoil.io/repo/db/titles.json"
    DEFAULT_VERSIONS_JSON_URL = "https://raw.githubusercontent.com/16BitWonder/nx-versions/master/versions.txt"
    SLM_VERSION_URL           = "https://raw.githubusercontent.com/TaOkay/nx-cellar/master/version.json"
